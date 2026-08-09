@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
+import { getRequestHeader } from '@tanstack/react-start/server'
 import { db } from '../../db/index.js'
 import {
   bankAccounts,
@@ -9,6 +10,14 @@ import {
 import { requireAuthMiddleware } from '../middleware/identity.js'
 import { eq, desc, or } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
+
+function getClientIp(): string {
+  return (
+    getRequestHeader('x-nf-client-connection-ip' as any) ||
+    getRequestHeader('x-forwarded-for' as any) ||
+    ''
+  )
+}
 
 function detectFraud(amount: number, balance: number): { flagged: boolean; reason: string; severity: 'low' | 'medium' | 'high' } | null {
   if (amount > balance * 0.9) {
@@ -94,6 +103,8 @@ export const doTransfer = createServerFn({ method: 'POST' })
       accountId: fromAccount.id,
       action: 'transfer',
       detail: `Transfer ${data.amount} ke ${data.toAccountNumber} (${data.transferType}) - ${tx.status}`,
+      ipAddress: getClientIp(),
+      userAgent: getRequestHeader('user-agent' as any) || '',
     })
 
     if (fraud) {
@@ -154,6 +165,8 @@ export const doQrisPayment = createServerFn({ method: 'POST' })
       accountId: fromAccount.id,
       action: 'qris_payment',
       detail: `QRIS ${data.amount} ke ${data.merchantName}`,
+      ipAddress: getClientIp(),
+      userAgent: getRequestHeader('user-agent' as any) || '',
     })
 
     return {
